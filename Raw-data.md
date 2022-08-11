@@ -378,4 +378,108 @@ Submitted batch job 290049
 ```
 
 
-Great. That is working. Guessing it will take a little while.
+Great. That is working. Guessing it will take a little while. (6+ hrs)
+
+Let's do the next batch and see if it's as easy as modifying the script for pt2.
+
+Nope:
+```
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_globalARRAY-p2.sh
+sbatch: error: Batch job submission failed: Invalid job array specification
+```
+I checked with Giles <giles.goetz@noaa.gov> about my job array error. He supplied the following, helpful message:
+
+_The job does need to be broken up, 1000 is the limit. Also you can't do things like 1001-2000 if I remember correctly. There are some workarounds depending on if the array number is important or not. One thing I did for a job that required a lot of sub jobs and it required that the array number was consistent (I was going through lines in a file pulling out sample_IDs based on the line number) is the following._
+
+_I created several identical job scripts with the following lines_
+
+#SBATCH --array=1-1000%40
+
+_Then further down the script I had this_
+
+POSMOD=1000
+NEW_TASK_ID=$((${SLURM_ARRAY_TASK_ID} + ${POSMOD}))
+
+_Then I used NEW_TASK_ID as my replacement for SLURM_ARRAY_TASK_ID. And for each script I would just increment POSMOD to whatever next set of a thousand jobs (0 for the first one, 1000 for the next, then 2000 etc..I needed to run. Note if your last batch of array jobs was less than 1000 you would have to change this._
+
+I modified my script such that it now looks like this:
+
+```
+#!/bin/bash
+
+#SBATCH --cpus-per-task=10
+#SBATCH --time=7-00:00:00
+#SBATCH --job-name=global_BFAL
+#SBATCH --output=/home/dbaetscher/workdir/BFAL/job_outfiles/BFAL_global_%A-%a.out
+#SBATCH --array=1-1000%24
+
+module unload bio/angsd/0.933
+module load bio/angsd/0.933
+
+POSMOD=1000
+NEW_TASK_ID=$((${SLURM_ARRAY_TASK_ID} + ${POSMOD}))
+
+JOBS_FILE=/home/dbaetscher/workdir/BFAL/scripts/BFAL_angsdARRAY_input.txt
+IDS=$(cat ${JOBS_FILE})
+
+for sample_line in ${IDS}
+do
+	job_index=$(echo ${sample_line} | awk -F ":" '{print $1}')
+	contig=$(echo ${sample_line} | awk -F ":" '{print $2}')
+	if [[ ${NEW_TASK_ID} == ${job_index} ]]; then
+		break
+	fi
+done
+
+angsd -b /home/dbaetscher/workdir/BFAL/BFAL_filtered_bamslist.txt -ref /home/dbaetscher/workdir/BFAL/genome/BFAL.final.assembly.fa -r ${contig}: -out /home/dbaetscher/workdir/BFAL/gls/BFAL_${contig}_global -nThreads 10 -uniqueOnly 1 -remove_bads 1 -trim 0 -C 50 -minMapQ 15 -doCounts 1 -setminDepth 130 -setmaxDepth 2600.0 -GL 1 -doGlf 2 -doMaf 1 -doMajorMinor 1 -doDepth 1 -dumpCounts 3 -only_proper_pairs 1
+```
+
+Because the last batch is <1000, the script looks slightly different:
+```
+#!/bin/bash
+
+#SBATCH --cpus-per-task=10
+#SBATCH --time=7-00:00:00
+#SBATCH --job-name=global_BFAL
+#SBATCH --output=/home/dbaetscher/workdir/BFAL/job_outfiles/BFAL_global_%A-%a.out
+#SBATCH --array=1-494%24
+
+module unload bio/angsd/0.933
+module load bio/angsd/0.933
+
+POSMOD=3000
+NEW_TASK_ID=$((${SLURM_ARRAY_TASK_ID} + ${POSMOD}))
+
+JOBS_FILE=/home/dbaetscher/workdir/BFAL/scripts/BFAL_angsdARRAY_input.txt
+IDS=$(cat ${JOBS_FILE})
+
+for sample_line in ${IDS}
+do
+	job_index=$(echo ${sample_line} | awk -F ":" '{print $1}')
+	contig=$(echo ${sample_line} | awk -F ":" '{print $2}')
+	if [[ ${NEW_TASK_ID} == ${job_index} ]]; then
+		break
+	fi
+done
+
+angsd -b /home/dbaetscher/workdir/BFAL/BFAL_filtered_bamslist.txt -ref /home/dbaetscher/workdir/BFAL/genome/BFAL.final.assembly.fa -r ${contig}: -out /home/dbaetscher/workdir/BFAL/gls/BFAL_${contig}_global -nThreads 10 -uniqueOnly 1 -remove_bads 1 -trim 0 -C 50 -minMapQ 15 -doCounts 1 -setminDepth 130 -setmaxDepth 2600.0 -GL 1 -doGlf 2 -doMaf 1 -doMajorMinor 1 -doDepth 1 -dumpCounts 3 -only_proper_pairs 1
+```
+That worked. Here's the next two:
+```
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_globalARRAY-p3.sh
+Submitted batch job 292092
+
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_globalARRAY-p4.sh
+Submitted batch job 293092
+
+# and then the polymorphic array scripts
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_polymorphicARRAY-p1.sh
+Submitted batch job 293588
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_polymorphicARRAY-p2.sh
+Submitted batch job 293624
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_polymorphicARRAY-p3.sh
+Submitted batch job 293669
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_polymorphicARRAY-p4.sh
+Submitted batch job 293673
+
+```
