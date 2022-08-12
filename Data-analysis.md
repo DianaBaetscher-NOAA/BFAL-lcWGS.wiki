@@ -25,5 +25,10 @@ Submitted batch job 298089
 Submitted batch job 298121
 [dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_pcangsdARRAY-p4.sh
 
+# so I'm a little bit confused because the remaining scripts aren't exactly named as described in Laura's tutorial.
+# There is BFAL_wholegenome_pcangsd.sh and BFAL_wholegenome_admixARRAY.sh
 
+[dbaetscher@sedna BFAL]$ sbatch ./scripts/BFAL_wholegenome_pcangsd.sh
+Submitted batch job 300583
 ```
+
