@@ -97,7 +97,7 @@ else echo "${name} and ${new_name} are not identical!"
 fi
 done < fastq_rename.txt
 
-```
+
 # using Laura's renaming script...
 
 while read line
@@ -107,7 +107,7 @@ new_name=$(echo ${line} | awk -F "," '{print $2}')
 cp ${name} ${new_name}
 done < fastq_rename.txt
 
-```
+
 while IFS=, read orig target; do
     cp "$orig" "$target"
 done < fastq_rename.txt
